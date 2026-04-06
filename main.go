@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -27,7 +27,7 @@ const ParsingYear = 2025
 // use curl call directly
 func main() {
 	homeDir := "/Users/kirstenliu/Desktop/jobHunt/2020_jobs/part_time/台經院animation/"
-	filepath := homeDir+"YoutubeChannelList_" + strconv.Itoa(ParsingYear)
+	filepath := homeDir+"YoutubeChannelList_" + strconv.Itoa(ParsingYear)+"_using"
 	fmt.Println(filepath)
 	file, err := os.Open(filepath)
 	if err != nil {
@@ -37,7 +37,6 @@ func main() {
 
 	outFilepath := homeDir+"rawOutput" + strconv.Itoa(ParsingYear)
 	outputFile, err := os.OpenFile(outFilepath, os.O_WRONLY|os.O_CREATE, 0666)
-
 	if err != nil {
 		fmt.Printf("fail to open or create outputfile %v\n, err: %v", outFilepath, err)
 		os.Exit(1)
@@ -45,13 +44,13 @@ func main() {
 	defer outputFile.Close()
 	w := bufio.NewWriter(outputFile)
 
-	excludeFilepath := "excludeResult_" + strconv.Itoa(ParsingYear)
-	excludeFile, err := os.Open(excludeFilepath)
+	excludeFilepath := homeDir + "resultExclude_" + strconv.Itoa(ParsingYear)
+	excludeFile, err := os.OpenFile(excludeFilepath, os.O_WRONLY|os.O_CREATE, 0666)
 	if err != nil {
-		log.Fatalln("can't open youtube channel list file")
+		fmt.Printf("fail to open or create excludefile %v\n, err: %v", excludeFilepath, err)
+		os.Exit(1)
 	}
 	defer excludeFile.Close()
-
 	wExclude := bufio.NewWriter(excludeFile)
 
 	scanner := bufio.NewScanner(file)
@@ -69,8 +68,6 @@ func main() {
 		note := pair[4]
 		keywords := []string{}
 		
-		//CAREFUL:: need to manually check that the keyword is separated by "、", NLP commends, exceptions always occur
-		fmt.Printf("author %v has exclude keywords: %v\n", author, excludeKeywords)
 		for _, keyword := range strings.Split(excludeKeywords, "、") {
 			keywords = append(keywords, keyword)
 		}
@@ -82,7 +79,7 @@ func main() {
 
 			atLoca := strings.Index(link[pre:], "@")
 			if atLoca == -1 {
-				fmt.Printf("not handle form: %v\n", link)
+				fmt.Printf("not handle form: %v, exclude keywords: %v\n", link, keywords)
 				
 				slashLoca := strings.Index(link[pre:], "/")
 				if slashLoca == -1 {
@@ -109,7 +106,7 @@ func main() {
 				if slashLoca != -1 {
 					handle = handle[:slashLoca]
 				}
-				fmt.Printf("handle: %v\n", handle)
+				fmt.Printf("handle: %v, keywords: %v\n", handle, keywords)
 				url := "https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails,statistics&key=" + developerKey + "&forHandle=" + handle
 				resp, err := http.Get(url)
 				if err != nil {
@@ -119,11 +116,13 @@ func main() {
 
 				defer resp.Body.Close()
 				
-				body, err := ioutil.ReadAll(resp.Body)
+				body, err := io.ReadAll(resp.Body)
 				if err != nil {
 					fmt.Println("io read err")
 					fmt.Println(err)
 				}
+				//time.Sleep(2*time.Second)
+
 				var data ChannelsForHandle
 				json.Unmarshal(body, &data)
 				if data.PageInfo.TotalResults == 0 {
@@ -167,7 +166,7 @@ func GetCols(channelId string, IdCategory string, year int, w *bufio.Writer, wEx
 
 	defer resp.Body.Close()
 
-	body, err := ioutil.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		fmt.Println("io read err")
 		fmt.Println(err)
@@ -188,7 +187,7 @@ func GetCols(channelId string, IdCategory string, year int, w *bufio.Writer, wEx
 
 		defer resp2.Body.Close()
 
-		body2, err := ioutil.ReadAll(resp2.Body)
+		body2, err := io.ReadAll(resp2.Body)
 		if err != nil {
 			fmt.Println("io read err")
 			fmt.Println(err)
@@ -213,15 +212,19 @@ func GetCols(channelId string, IdCategory string, year int, w *bufio.Writer, wEx
 						fmt.Println(err)
 					}
 					defer respVideo.Body.Close()
+					bodyVideo, err := io.ReadAll(respVideo.Body)
+					if err != nil {
+						fmt.Printf("urlVideo io read err: %v\n", err)
+					}
 
-					bodyVideo, err := ioutil.ReadAll(respVideo.Body)
 					var dataVideo Videos
 					json.Unmarshal(bodyVideo, &dataVideo)
+					
 					duration := dataVideo.Items[0].ContentDetails.Duration
 
 					titleHasKeyword := false
 					for _, keyword := range keywords {
-						if strings.Contains(title, keyword) {
+						if strings.Contains(title, keyword) && keyword != "" {
 							titleHasKeyword = true
 							break
 						}
