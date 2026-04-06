@@ -223,10 +223,16 @@ func GetCols(channelId string, IdCategory string, year int, w *bufio.Writer, wEx
 					duration := dataVideo.Items[0].ContentDetails.Duration
 
 					titleHasKeyword := false
-					for _, keyword := range keywords {
-						if strings.Contains(title, keyword) && keyword != "" {
+					if author == "盜哥Daubro" {
+						if CalSeconds(duration) > 60*30 { //podcast usually longer than 40 mins, and we want to exclude those with podcast format
 							titleHasKeyword = true
-							break
+						}
+					}else{
+						for _, keyword := range keywords {
+							if strings.Contains(title, keyword) && keyword != "" {
+								titleHasKeyword = true
+								break
+							}
 						}
 					}
 
@@ -249,7 +255,13 @@ func GetCols(channelId string, IdCategory string, year int, w *bufio.Writer, wEx
 }
 
 func CalSeconds(input string) int {
+    //1H16M27S
+	
+	//36M56S
 
+	//57S
+
+	//3M
 	if input[len(input)-1] == 'M' {
 		input = input[:len(input)-1]
 		input = input[2:]
@@ -261,19 +273,27 @@ func CalSeconds(input string) int {
 	input = input[2:]
 
 	total := 0
-	loca := -1
+	locaM, locaH := -1, -1
 
 	for idx, c := range input {
 		if c == 'M' {
-			loca = idx
+			locaM = idx
+		}
+
+		if c == 'H' {
+			locaH = idx
 		}
 	}
 
-	if loca != -1 {
-		s, _ := strconv.Atoi(input[loca+1:])
-		m, _ := strconv.Atoi(input[:loca])
+	if locaM != -1 {
+		s, _ := strconv.Atoi(input[locaM+1:])
+		m, _ := strconv.Atoi(input[:locaM])
+		h := 0
+		if locaH != -1 {
+			h, _ = strconv.Atoi(input[:locaH])
+		}
 
-		total = m*60 + s
+		total = h*3600 + m*60 + s
 		return total
 	} else {
 		s, _ := strconv.Atoi(input)
