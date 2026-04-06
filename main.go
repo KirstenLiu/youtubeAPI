@@ -36,13 +36,14 @@ func main() {
 	defer file.Close()
 
 	outFilepath := homeDir+"rawOutput" + strconv.Itoa(ParsingYear)
+	fmt.Println(outFilepath)
 	outputFile, err := os.OpenFile(outFilepath, os.O_WRONLY|os.O_CREATE, 0666)
 	if err != nil {
 		fmt.Printf("fail to open or create outputfile %v\n, err: %v", outFilepath, err)
 		os.Exit(1)
 	}
-	defer outputFile.Close()
 	w := bufio.NewWriter(outputFile)
+	defer outputFile.Close()
 
 	excludeFilepath := homeDir + "resultExclude_" + strconv.Itoa(ParsingYear)
 	excludeFile, err := os.OpenFile(excludeFilepath, os.O_WRONLY|os.O_CREATE, 0666)
@@ -140,6 +141,9 @@ func main() {
 		log.Fatalln("scanner err for readline from youtube channel list file: ", err)
 	}
 
+	w.Flush()
+	wExclude.Flush()
+
 	fmt.Printf("num of links as /c/ : %v, num can't parsed: %v\n", cnt, cant)
 }
 
@@ -224,7 +228,7 @@ func GetCols(channelId string, IdCategory string, year int, w *bufio.Writer, wEx
 
 					titleHasKeyword := false
 					if author == "盜哥Daubro" {
-						if CalSeconds(duration) > 60*30 { //podcast usually longer than 40 mins, and we want to exclude those with podcast format
+						if CalSeconds(duration) > 60*15 { //podcast usually longer than 15 mins (and 2025 it only has shorts videos, no animation), and we want to exclude those with podcast format
 							titleHasKeyword = true
 						}
 					}else{
@@ -238,6 +242,7 @@ func GetCols(channelId string, IdCategory string, year int, w *bufio.Writer, wEx
 
 					if !titleHasKeyword {
 						fmt.Fprintf(w, "%v$ $ $%v$ %v$ $%v$ %v$ %v$ %v$ %v$  %v$ $%v\n", lineNum, author, title, date, link, CalSeconds(duration), ParsingYear, duration[2:], CalSeconds(duration), des)
+						//fmt.Printf("%v$ $ $%v$ %v$ $%v$ %v$ %v$ %v$ %v$  %v$ $%v\n", lineNum, author, title, date, link, CalSeconds(duration), ParsingYear, duration[2:], CalSeconds(duration), des)
 					}else{
 						fmt.Fprintf(wExclude, "%v$ $ $%v$ %v$ $%v$ %v$ %v$ %v$ %v$  %v$ $%v\n", lineNum, author, title, date, link, CalSeconds(duration), ParsingYear, duration[2:], CalSeconds(duration), des)
 					}
