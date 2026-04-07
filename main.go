@@ -227,18 +227,26 @@ func GetCols(channelId string, IdCategory string, year int, w *bufio.Writer, wEx
 					duration := dataVideo.Items[0].ContentDetails.Duration
 
 					titleHasKeyword := false
-					if author == "盜哥Daubro" {
-						if CalSeconds(duration) > 60*15 { //podcast usually longer than 15 mins (and 2025 it only has shorts videos, no animation), and we want to exclude those with podcast format
-							titleHasKeyword = true
-						}
-					}else{
-						for _, keyword := range keywords {
-							if strings.Contains(title, keyword) && keyword != "" {
+					switch author {
+						case "均一教育平台":
+							keywords = []string{"說明會", "AI", "Talk", "【均一教育平台】", "論壇", "教室", "研習"}
+							if CalSeconds(duration) == 0 { //podcast usually longer than 15 mins (and 2025 it only has shorts videos, no animation), and we want to exclude those with podcast format
 								titleHasKeyword = true
-								break
 							}
+						case "盜哥Daubro":
+							keywords = []string{}
+							if CalSeconds(duration) > 60*15 { //podcast usually longer than 15 mins (and 2025 it only has shorts videos, no animation), and we want to exclude those with podcast format
+								titleHasKeyword = true
+							}
+					}
+
+					for _, keyword := range keywords {
+						if strings.Contains(title, keyword) && keyword != "" {
+							titleHasKeyword = true
+							break
 						}
 					}
+					
 
 					if !titleHasKeyword {
 						fmt.Fprintf(w, "%v$ $ $%v$ %v$ $%v$ %v$ %v$ %v$ %v$  %v$ $%v\n", lineNum, author, title, date, link, CalSeconds(duration), ParsingYear, duration[2:], CalSeconds(duration), des)
