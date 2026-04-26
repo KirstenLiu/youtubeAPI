@@ -15,17 +15,30 @@ import (
 
 	"google.golang.org/api/googleapi/transport"
 	"google.golang.org/api/youtube/v3"
+	"gopkg.in/yaml.v3"
 )
+
+type Config struct {
+	DeveloperKey string `yaml:"developer_key"`
+}
 
 var (
 	maxResults = flag.Int64("max-results", 50, "Max YouTube results")
 )
 
-const developerKey = "AIzaSyBDYil9wfndE9r_TPKN6MVtNIl57PuUgOU" //YOUR DEVELOPER KEY
-
 const ParsingYear = 2025
 // use curl call directly
 func main() {
+	var config Config
+	data, err := os.ReadFile("config.yaml")
+	if err != nil {
+		log.Fatal(err)
+	}
+	err = yaml.Unmarshal(data, &config)
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	homeDir := "/Users/kirstenliu/Desktop/jobHunt/2020_jobs/part_time/台經院animation/"
 	filepath := homeDir+"YoutubeChannelList_" + strconv.Itoa(ParsingYear)+"_using"
 	fmt.Println(filepath)
@@ -91,9 +104,9 @@ func main() {
 					id := link[pre+slashLoca+1:]
 
 					if kind == "channel" {
-						GetCols(id, kind, ParsingYear, w, wExclude, lineNum, author, keywords)
+						GetCols(id, kind, ParsingYear, w, wExclude, lineNum, author, keywords, config.DeveloperKey)
 					} else if kind == "user" {
-						GetCols(id, kind, ParsingYear, w, wExclude, lineNum, author, keywords)
+						GetCols(id, kind, ParsingYear, w, wExclude, lineNum, author, keywords, config.DeveloperKey)
 					} else if kind == "c" {
 						cnt++
 					} else {
@@ -108,7 +121,7 @@ func main() {
 					handle = handle[:slashLoca]
 				}
 				fmt.Printf("handle: %v, keywords: %v\n", handle, keywords)
-				url := "https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails,statistics&key=" + developerKey + "&forHandle=" + handle
+				url := "https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails,statistics&key=" + config.DeveloperKey + "&forHandle=" + handle
 				resp, err := http.Get(url)
 				if err != nil {
 					fmt.Println("err")
@@ -132,7 +145,7 @@ func main() {
 					continue
 				}
 				channelId := data.Items[0].ID
-				GetCols(channelId, "channel", ParsingYear, w, wExclude, lineNum, author, keywords)
+				GetCols(channelId, "channel", ParsingYear, w, wExclude, lineNum, author, keywords, config.DeveloperKey)
 			}
 		}
 	}
@@ -147,16 +160,16 @@ func main() {
 	fmt.Printf("num of links as /c/ : %v, num can't parsed: %v\n", cnt, cant)
 }
 
-func GetCols(channelId string, IdCategory string, year int, w *bufio.Writer, wExclude *bufio.Writer, lineNum int, author string, keywords []string) {
+func GetCols(channelId string, IdCategory string, year int, w *bufio.Writer, wExclude *bufio.Writer, lineNum int, author string, keywords []string, devKey string) {
 	url := ""
 	previousY := strconv.Itoa(year - 1)
 	nextY := strconv.Itoa(year + 1)
 
 	if IdCategory == "channel" {
-		url = "https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails&key=" + developerKey + "&" + "id=" + channelId + "&publishedAfter=" + previousY + "-12-31T23%3A59%3A59Z&publishedBefore=" + nextY + "-01-01T00%3A00%3A00Z&order=date&maxResults=50"
+		url = "https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails&key=" + devKey + "&" + "id=" + channelId + "&publishedAfter=" + previousY + "-12-31T23%3A59%3A59Z&publishedBefore=" + nextY + "-01-01T00%3A00%3A00Z&order=date&maxResults=50"
 
 	} else if IdCategory == "user" {
-		url = "https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails&key=" + developerKey + "&" + "forUsername=" + channelId + "&publishedAfter=" + previousY + "-12-31T23%3A59%3A59Z&publishedBefore=" + nextY + "-01-01T00%3A00%3A00Z&order=date&maxResults=50"
+		url = "https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails&key=" + devKey + "&" + "forUsername=" + channelId + "&publishedAfter=" + previousY + "-12-31T23%3A59%3A59Z&publishedBefore=" + nextY + "-01-01T00%3A00%3A00Z&order=date&maxResults=50"
 	} else {
 		fmt.Printf("Can't parse: %v with category %v\n", channelId, IdCategory)
 		return
@@ -182,7 +195,7 @@ func GetCols(channelId string, IdCategory string, year int, w *bufio.Writer, wEx
 	playlistId := data.Items[0].ContentDetails.RelatedPlaylists.Uploads
 	nextPageToken := ""
 	for {
-		url2 := "https://youtube.googleapis.com/youtube/v3/playlistItems?part=snippet&part=contentDetails&maxResults=50&playlistId=" + playlistId + "&pageToken=" + nextPageToken + "&key=" + developerKey
+		url2 := "https://youtube.googleapis.com/youtube/v3/playlistItems?part=snippet&part=contentDetails&maxResults=50&playlistId=" + playlistId + "&pageToken=" + nextPageToken + "&key=" + devKey
 		resp2, err := http.Get(url2)
 		if err != nil {
 			fmt.Println("err")
@@ -209,7 +222,7 @@ func GetCols(channelId string, IdCategory string, year int, w *bufio.Writer, wEx
 					description := item.Snippet.Description
 					des := strings.Replace(description, "\n", "__", -1)
 
-					urlVideo := "https://www.googleapis.com/youtube/v3/videos?id=" + item.Snippet.ResourceID.VideoID + "&part=contentDetails&key=" + developerKey
+					urlVideo := "https://www.googleapis.com/youtube/v3/videos?id=" + item.Snippet.ResourceID.VideoID + "&part=contentDetails&key=" + devKey
 					respVideo, err := http.Get(urlVideo)
 					if err != nil {
 						fmt.Println("err")
@@ -320,7 +333,7 @@ func YoutubeQuery() {
 	flag.Parse()
 
 	client := &http.Client{
-		Transport: &transport.APIKey{Key: developerKey},
+		Transport: &transport.APIKey{Key: "DUMMY_KEY"},
 	}
 
 	service, err := youtube.New(client)
